@@ -1,0 +1,26 @@
+# macOS
+.DS_Store
+
+# Editor
+.vscode/
+
+# Your own settings
+settings/local.sh
+settings/workspace-pairs.json
+
+# Swift Package Manager
+native/BarGradient/.build/
+native/BarGradient/.swiftpm/
+native/SymbolRenderer/.module-cache/
+
+# Compiled binaries and runtime logs
+native/AudioStatusReader/bin/
+native/NowPlayingReader/bin/
+native/BarGradient/bin/
+native/BarGradient/bargradient.log
+native/SymbolRenderer/symbol-renderer
+
+__pycache__/
+
+# Rendered at install by native/SymbolRenderer/render.sh
+assets/

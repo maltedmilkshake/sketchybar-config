@@ -1,0 +1,129 @@
+#!/bin/bash
+
+CONFIG_DIR="$HOME/.config/sketchybar"
+
+source "$CONFIG_DIR/helpers/display_profile.sh"
+export SKETCHYBAR_DISPLAY_PROFILE="$(detect_sketchybar_display_profile)"
+write_sketchybar_display_profile "$SKETCHYBAR_DISPLAY_PROFILE"
+write_sketchybar_display_targets
+
+source "$CONFIG_DIR/settings/init.sh"
+source "$CONFIG_DIR/icons.sh"
+source "$SKETCHYBAR_HELPERS_DIR/resource_profile.sh"
+
+# De kleine CoreAudio-lezer levert de actieve uitgang en diens echte
+# digitale gain in dB. Alleen opnieuw bouwen wanneer de bron veranderd is.
+"$AUDIO_STATUS_PROJECT_DIR/sync.sh"
+# macOS Now Playing reader for the media pill; rebuilt only when its source changed.
+"$CONFIG_DIR/native/NowPlayingReader/sync.sh" || true
+
+# --------------------------------------------------
+# Oude items verwijderen bij opnieuw laden
+# --------------------------------------------------
+
+sketchybar --remove '/.*/'
+
+# --------------------------------------------------
+# Algemene menubalk
+# --------------------------------------------------
+
+sketchybar --bar \
+  height="$BAR_HEIGHT" \
+  notch_display_height="$BAR_NOTCH_DISPLAY_HEIGHT" \
+  position="$BAR_POSITION" \
+  color="$BAR_COLOR" \
+  border_width="$BAR_BORDER_WIDTH" \
+  padding_left="$BAR_PADDING_LEFT" \
+  padding_right="$BAR_PADDING_RIGHT" \
+  margin="$BAR_MARGIN" \
+  y_offset="$BAR_Y_OFFSET" \
+  blur_radius="$BAR_BLUR_RADIUS" \
+  shadow="$BAR_SHADOW" \
+  sticky="$BAR_STICKY" \
+  topmost="$BAR_TOPMOST" \
+  font_smoothing="$BAR_FONT_SMOOTHING"
+
+# --------------------------------------------------
+# Native bar gradient
+# --------------------------------------------------
+
+BAR_GRADIENT_PROJECT_DIR="$CONFIG_DIR/native/BarGradient"
+
+# --------------------------------------------------
+# Algemene standaardwaarden voor items
+# --------------------------------------------------
+
+sketchybar --default \
+  icon.font="$FONT_STATUS_ICON" \
+  icon.color="$TEXT_COLOR" \
+  icon.padding_left=0 \
+  icon.padding_right=0 \
+  label.font="$FONT_BODY" \
+  label.color="$TEXT_COLOR" \
+  label.padding_left=0 \
+  label.padding_right=0 \
+  background.drawing=off \
+  padding_left=0 \
+  padding_right=0
+
+# --------------------------------------------------
+# Items laden
+# --------------------------------------------------
+
+source "$CONFIG_DIR/items/workspaces.sh"
+source "$CONFIG_DIR/items/front_app.sh"
+source "$CONFIG_DIR/items/system.sh"
+source "$CONFIG_DIR/items/menu_style.sh"
+
+# Herlaad alleen wanneer aansluiten/loskoppelen werkelijk tussen het
+# solo-laptopprofiel en het bestaande standaardprofiel wisselt.
+sketchybar --add item display.profile left \
+  --set display.profile \
+    drawing=off \
+    script="$CONFIG_DIR/plugins/display_profile.sh" \
+  --subscribe display.profile \
+    display_change
+
+# Brackets kunnen na een hot reload hun onderliggende items anders plaatsen.
+# Zet daarom de volledige linkerkant na het aanmaken expliciet in volgorde.
+WORKSPACE_ORDER=(apple)
+
+for sid in 1 2 3 4 5 6 7; do
+  WORKSPACE_ORDER+=(
+    "workspace.number.$sid"
+    "workspace.apps.$sid"
+  )
+
+  if [[ "$sid" != "7" ]]; then
+    WORKSPACE_ORDER+=("gap.workspace.$sid")
+  fi
+done
+
+WORKSPACE_ORDER+=(front_app)
+sketchybar --reorder "${WORKSPACE_ORDER[@]}"
+
+# --------------------------------------------------
+# Initialiseren
+# --------------------------------------------------
+
+# Pas direct bij laden het juiste batterij- en drukteprofiel toe. Latere
+# overgangen worden door de batterij- en CPU-widget afgehandeld.
+resource_profile_refresh_energy "" force
+sketchybar --update
+# Releases en fysieke profielwissels worden expliciet toegepast. Hotload kan
+# bij een virtueel Screen Sharing-display een eigen display_change-lus maken.
+sketchybar --hotload false
+
+# --------------------------------------------------
+# Native menubar coordination
+# --------------------------------------------------
+
+# Houd de native menubalk normaal automatisch verborgen. De fade-helper toont
+# hem uitsluitend wanneer de muis rustig de uiterste bovenrand raakt en
+# verbergt SketchyBar daarbij, zodat beide balken nooit over elkaar tekenen.
+# Een eventueel oud extern helperproces wordt eerst opgeruimd.
+pkill -x sketchybar-toggle 2>/dev/null
+/usr/bin/osascript -e 'tell application "System Events" to tell dock preferences to set autohide menu bar to true' >/dev/null 2>&1
+rm -f "$HOME/.config/sketchybar-state/apple-menu-mode"
+sketchybar --bar hidden=off y_offset=0
+"$BAR_GRADIENT_PROJECT_DIR/scripts/sync.sh"
